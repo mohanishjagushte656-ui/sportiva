@@ -93,11 +93,15 @@ class _Spec {
 
 FormCheck? _score(_Spec s, double value) {
   if (value.isNaN || value.isInfinite) return null;
-  final outside = value < s.lo ? s.lo - value : (value > s.hi ? value - s.hi : 0.0);
+  // Judge the whole number the athlete is shown. A measured 64.6° reads as
+  // "65°", and against a 65–95° target that has to score, read and be
+  // labelled as on target, not as a near miss.
+  final seen = value.roundToDouble();
+  final outside = seen < s.lo ? s.lo - seen : (seen > s.hi ? seen - s.hi : 0.0);
   final score = (100 * (1 - outside / s.tol)).clamp(0, 100).round();
   final advice = outside == 0
       ? s.good
-      : (value < s.lo ? (s.low ?? s.good) : (s.high ?? s.good));
+      : (seen < s.lo ? (s.low ?? s.good) : (s.high ?? s.good));
   final shown = '${value.toStringAsFixed(0)}${s.unit}';
   return FormCheck(
     id: s.id,

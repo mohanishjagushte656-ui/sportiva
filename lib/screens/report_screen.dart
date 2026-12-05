@@ -194,14 +194,17 @@ class _CheckCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          // Wraps, because "133 steps/min" plus its target is wider than the
+          // card on a narrow phone.
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               Text(
                 c.valueText,
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: color, height: 1),
               ),
-              const SizedBox(width: 8),
               Padding(
                 padding: const EdgeInsets.only(bottom: 2),
                 child: Text('target ${c.rangeText}', style: TextStyle(color: muted, fontSize: 12)),

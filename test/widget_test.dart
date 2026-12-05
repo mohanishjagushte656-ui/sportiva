@@ -8,6 +8,9 @@ import 'package:sportiva/nav.dart';
 import 'package:sportiva/screens/analyze_tab.dart';
 import 'package:sportiva/screens/coach_tab.dart';
 import 'package:sportiva/screens/progress_tab.dart';
+import 'package:sportiva/screens/report_screen.dart';
+import 'package:sportiva/screens/today_tab.dart';
+import 'package:sportiva/theme.dart';
 
 /// A tall phone, so the long screens lay out the way they do on a device.
 Future<void> usePhoneScreen(WidgetTester tester) async {
@@ -22,6 +25,34 @@ Future<void> reveal(WidgetTester tester, Finder target, Type tab) async {
   await tester.scrollUntilVisible(target, 250, scrollable: list);
   await tester.pumpAndSettle();
 }
+
+/// A small phone (360 dp wide), narrower than the emulator the app was
+/// first checked on.
+Future<void> useNarrowPhoneScreen(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}
+
+/// The real-phone report that exposed the narrow-screen overflow.
+FormReport drillReport(DateTime date) => FormReport(
+      date: date,
+      disciplineId: 'ath_100',
+      score: 74,
+      confidence: .8,
+      seconds: 5.1,
+      frames: 61,
+      checks: const [
+        FormCheck(id: 'cadence', title: 'Stride rate', value: 133, unit: ' steps/min', lo: 235, hi: 310, score: 0,
+            finding: 'Your turnover is about 133 steps/min.', cue: 'Quick, light contacts.', drill: 'Fast-leg drill 3 × 20m'),
+        FormCheck(id: 'knee_drive', title: 'Knee drive', value: 65, unit: '°', lo: 65, hi: 95, score: 100,
+            finding: 'A full, powerful knee drive.', cue: 'Keep punching the knee.', drill: 'A-skips 2 × 20m'),
+        FormCheck(id: 'heel_recovery', title: 'Heel recovery', value: 86, unit: '°', lo: 25, hi: 70, score: 54,
+            finding: 'Your recovery leg stays about 86° open.', cue: 'Snap the heel up.', drill: 'Butt-kick step-overs 3 × 20m'),
+        FormCheck(id: 'posture', title: 'Posture', value: 1, unit: '°', lo: 2, hi: 14, score: 95,
+            finding: 'Your trunk sits at about 1°.', cue: 'Lean from the ankles.', drill: 'Wall drives'),
+      ],
+    );
 
 AthleteProfile sprinter(DateTime startedAt) => AthleteProfile(
       name: 'Asha',
@@ -164,6 +195,55 @@ void main() {
     await reveal(tester, find.text('Fix first: Knee drive'), CoachTab);
     // No API key in tests, so the chat offers to connect instead.
     await reveal(tester, find.text('Switch on AI coaching'), CoachTab);
+  });
+
+  testWidgets('a form report with long units fits a narrow phone', (tester) async {
+    await useNarrowPhoneScreen(tester);
+    final now = DateTime.now();
+    await store.startProfile(sprinter(now.subtract(const Duration(days: 3))));
+    final report = drillReport(now);
+    await store.addReport(report);
+
+    await tester.pumpWidget(MaterialApp(
+      theme: buildSportivaTheme(),
+      home: ReportScreen(report: report, fresh: true),
+    ));
+    await tester.pumpAndSettle();
+
+    // Any overflow fails the test on its own; these confirm the content is there.
+    expect(find.text('133 steps/min'), findsOneWidget);
+    expect(find.text('target 235–310 steps/min'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -1500));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('every tab fits a narrow phone', (tester) async {
+    await useNarrowPhoneScreen(tester);
+    final now = DateTime.now();
+    final start = now.subtract(const Duration(days: 56));
+    await store.startProfile(sprinter(start));
+    for (var week = 1; week <= 8; week++) {
+      await store.addResult(ResultEntry(date: start.add(Duration(days: week * 7)), value: 12.80 - .04 * week));
+    }
+    await store.addReport(drillReport(now.subtract(const Duration(days: 1))));
+
+    await tester.pumpWidget(const SportivaApp());
+    await tester.pumpAndSettle();
+    for (final (label, tab) in const [
+      ('Today', TodayTab),
+      ('Analyze', AnalyzeTab),
+      ('Progress', ProgressTab),
+      ('Coach', CoachTab),
+    ]) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      final list = find.descendant(of: find.byType(tab), matching: find.byType(Scrollable)).first;
+      // Scroll the whole tab so every card is laid out at this width.
+      for (var i = 0; i < 12; i++) {
+        await tester.drag(list, const Offset(0, -500));
+        await tester.pumpAndSettle();
+      }
+    }
   });
 
   testWidgets('logging a result updates the latest value', (tester) async {

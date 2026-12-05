@@ -118,6 +118,21 @@ void main() {
       expect(report.confidence, greaterThan(.9));
     });
 
+    test('a value that displays as on target is scored and described as on target', () {
+      // Find a runner whose knee drive measures just under the 65° lower
+      // bound but is shown, rounded, as 65°.
+      FormCheck? edge;
+      for (var thigh = 66.0; thigh < 70 && edge == null; thigh += .05) {
+        final c = check(analyzeForm(syntheticRunner(thighFront: thigh), sprint), 'knee_drive');
+        if (c.value >= 64.5 && c.value < 65) edge = c;
+      }
+      expect(edge, isNotNull, reason: 'no synthetic runner landed in 64.5–65°');
+      expect(edge!.valueText, '65°');
+      expect(edge.score, 100);
+      expect(edge.verdict, 'Dialled in');
+      expect(edge.finding, contains('full, powerful knee drive'));
+    });
+
     test('distance profile scores the same stride differently', () {
       final frames = syntheticRunner(stepsPerMinute: 176, thighFront: 45, thighBack: -20, kneeMin: 90);
       final asDistance = analyzeForm(frames, fiveK);
